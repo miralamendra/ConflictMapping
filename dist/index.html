@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <meta name="description" content="Explore conflict areas and incident records across Sri Lanka's administrative divisions.">
+  <title>Conflict Mapping | Sri Lanka</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="./vendor/public-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./vendor/leaflet.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <script src="./vendor/leaflet.js" defer></script>
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to analysis</a>
+  <main id="workspace" class="workspace table-mode" tabindex="-1">
+    <nav class="tool-rail" aria-label="Analysis tools">
+      <button id="view-toggle" class="rail-tool" aria-label="Table" aria-expanded="true" aria-controls="table-view" title="Area and incident tables with map display controls"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M3 8h14M8 8v9M3 12.5h14"/></svg><span>Table</span></button>
+      <button id="filters-toggle" class="rail-tool" aria-label="Filters" aria-expanded="false" aria-controls="area-sidebar" title="Area filters and summary"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14l-5.5 6.5V16l-3-1.5v-4Z"/></svg><span>Filters</span><i class="filter-indicator" aria-hidden="true" hidden></i></button>
+      <button id="map-reset" class="rail-tool" aria-label="Reset map" title="Clear filters and selections; return to Sri Lanka"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6 6 0 1 1 0 5M4 3v5h5"/></svg><span>Reset</span></button>
+      <details class="export-menu" id="export-menu"><summary class="rail-tool" aria-label="Export" title="Export data"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 13v4h12v-4"/></svg><span>Export</span></summary><div class="export-options"><p>Export current selection</p><button id="export-records">Incident records (.csv)</button><button id="export-areas">Area summary (.csv)</button><a id="export-density" href="./data/density/national-gaussian-kde.tif" download>National density grid (.tif)</a></div></details>
+      <button id="method-button" class="rail-tool" aria-label="Data &amp; method" title="Source data and methods"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6v.5"/></svg><span>Method</span></button>
+    </nav>
+    <aside class="sidebar" id="area-sidebar" aria-label="Area selection and summary" hidden>
+      <div class="panel-heading"><h2>Area filters</h2><button id="close-filters" class="panel-close" aria-label="Close filters">Close</button></div>
+      <div id="selection-panel" class="selection-panel">
+        <section class="filter-section">
+          <div class="search-field"><label for="area-search">Search by name</label><div class="search-input"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="area-search" type="search" placeholder="Enter an area name" autocomplete="off" aria-controls="search-results" aria-expanded="false"></div><div id="search-results" class="search-results" hidden></div></div>
+          <div class="select-field"><label for="province-select">Province</label><select id="province-select"><option value="">All provinces</option></select></div>
+          <div class="select-field"><label for="district-select">District</label><select id="district-select"><option value="">All districts</option></select></div>
+          <div class="select-field"><label for="ds-select">DS division</label><select id="ds-select"><option value="">All DS divisions</option></select></div>
+          <div class="select-field" id="gn-field" hidden><label for="gn-select">GN division</label><select id="gn-select"><option value="">All GN divisions</option></select></div>
+        </section>
+        <section class="summary-section" aria-labelledby="summary-heading">
+          <h2 id="summary-heading">Area summary</h2>
+          <dl class="summary-list"><div><dt>Recorded incidents</dt><dd id="summary-count">...</dd></div><div><dt>Share of dataset</dt><dd id="summary-share">...</dd></div><div><dt id="summary-coverage-label">DS divisions with records</dt><dd id="summary-coverage">...</dd></div></dl>
+          <p id="zero-note" class="small-note" hidden>No incident records fall within this selection. This does not establish an absence of conflict.</p>
+        </section>
+        <section class="ranking-section" aria-labelledby="ranking-heading"><div class="section-heading"><h2 id="ranking-heading">DS divisions by count</h2><span class="section-unit">Records</span></div><ol id="ranking-list" class="ranking-list"></ol><button id="all-areas" class="text-button">View area table</button></section>
+        <div class="boundary-note"><p>The supplied layers show administrative divisions. Pradeshiya Sabha boundaries are not included.</p></div>
+      </div>
+    </aside>
+    <section class="analysis" aria-label="Spatial analysis">
+      <div class="view-body" id="analysis-views" role="region" aria-labelledby="scope-name">
+        <section id="map-view" class="map-view" aria-label="Map">
+          <header class="site-header">
+            <div class="site-heading"><h1>Conflict Mapping</h1><p>Areas and incidents</p></div>
+            <div class="analysis-heading"><div class="scope-identity"><h2 id="scope-name">Sri Lanka</h2><div class="scope-breadcrumb" id="scope-breadcrumb">National overview</div></div><div class="scope-count"><strong id="scope-count">...</strong><span>records</span></div></div>
+          </header>
+          <div class="map-frame">
+          <div id="map" aria-label="Incident map. Use the area filters or tables to select areas with a keyboard." tabindex="0"></div>
+          <div class="map-navigation" aria-label="Map controls"><button id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button><button id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button><button id="fit-extent" aria-label="Fit map to selection" title="Fit current area or selection"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/><circle cx="10" cy="10" r="2"/></svg></button></div>
+          <div id="map-notice" class="map-notice" role="status" hidden></div>
+          </div>
+          <div class="map-hover" id="map-hover" role="status" aria-live="off" hidden><strong id="hover-name"></strong><span id="hover-detail"></span></div>
+          <div class="map-focus" id="map-focus" role="status" hidden><div><strong id="focus-name"></strong><span id="focus-detail"></span></div><div class="focus-actions"><button class="text-button" id="inspect-area" hidden>View area</button><button class="text-button" id="clear-highlights">Clear selection</button></div></div>
+          <div class="map-legend" id="map-legend"><h3 id="legend-title">Incidents per DS division</h3><div id="legend-scale" class="legend-scale"></div><div class="point-key" id="point-key"><i aria-hidden="true"></i><span>Incident location</span></div><div id="density-scale" class="density-scale" hidden><div id="density-ramp"></div><div id="density-ticks"></div></div><p id="density-note" hidden></p><div id="density-readout" class="density-readout" hidden><span id="density-location">At cursor</span><output id="density-value">Move over the map</output></div></div>
+        </section>
+        <section id="table-view" class="table-view" aria-label="Area table">
+          <div class="table-navigation"><div class="view-tabs" role="tablist" aria-label="Table content"><button id="tab-areas" role="tab" aria-selected="true" aria-controls="table-content" data-view="areas">Areas</button><button id="tab-records" role="tab" aria-selected="false" aria-controls="table-content" data-view="records" tabindex="-1">Records</button></div><button id="close-table" class="panel-close" aria-label="Close table">Close</button></div>
+          <div class="table-map-controls">
+            <div class="table-display-row">
+            <div class="segmented-control" role="group" aria-label="Map display"><button id="display-counts" aria-pressed="true">Counts</button><button id="display-points" aria-pressed="false">Points</button><button id="display-density" aria-pressed="false">Density</button></div>
+            <details class="map-options" id="map-options"><summary class="button quiet" title="Palette, shading and background">Map options</summary><div class="map-options-panel">
+              <div class="select-field"><label for="map-palette">Palette</label><select id="map-palette"><option value="custom">Green / red</option><option value="muted">Muted</option><option value="contrast">High contrast</option></select></div>
+              <label class="map-checkbox" hidden><input type="checkbox" id="shading-toggle" checked> Shade areas</label><label class="map-checkbox"><input type="checkbox" id="basemap-toggle" checked> Background map</label>
+            </div></details>
+            </div>
+            <div class="table-boundaries"><label for="boundary-level">Area level</label><select id="boundary-level"><option value="1">Provinces</option><option value="2">Districts</option><option value="3" selected>DS divisions</option><option value="4" disabled>GN divisions (select a DS)</option></select></div>
+          </div>
+          <div id="table-content" class="table-content" role="tabpanel" aria-labelledby="tab-areas">
+          <div class="table-heading"><div><h3 id="table-title">DS divisions</h3><p id="table-description">Counts within the current selection.</p></div><button class="button quiet" id="compare-button" disabled>Compare (0)</button></div>
+          <div class="table-tools"><label for="table-search">Find in table<input type="search" id="table-search" placeholder="Name or record ID"></label><div class="table-sort"><label for="table-sort">Sort</label><select id="table-sort"><option value="count">Most incidents</option><option value="name">Name A–Z</option></select></div></div>
+          <div class="table-scroll" id="table-scroll"><table id="data-table"><thead id="table-head"></thead><tbody id="table-body"></tbody></table><div class="table-empty" id="table-empty" hidden><h3>No matching records</h3><p>Clear the row filter or change the selected area.</p></div></div>
+          <div class="table-pagination"><span id="table-total"></span><div><button id="page-previous" class="button quiet" disabled>Previous</button><span id="page-status"></span><button id="page-next" class="button quiet" disabled>Next</button></div></div>
+          </div>
+        </section>
+        <div class="load-state" id="load-state" role="status"><div><h3 id="load-title">Loading spatial data</h3><p id="load-description">Preparing boundaries and incident records.</p><button class="button primary" id="retry-load" hidden>Retry</button></div></div>
+      </div>
+      <footer class="analysis-footer"><span id="dataset-status">Loading supplied records...</span><button class="text-button" id="outside-button">View unmatched records</button></footer>
+    </section>
+  </main>
+  <dialog id="method-dialog" aria-labelledby="method-heading">
+    <div class="dialog-header"><h2 id="method-heading">Data &amp; method</h2><button class="button quiet" id="close-method">Close</button></div>
+    <div class="dialog-body">
+      <h3>Source data</h3>
+      <dl class="method-list"><div><dt>Incident records</dt><dd>HecIncidents.gpkg · 1,754 point records</dd></div><div><dt>Boundaries</dt><dd>lka_admin_boundaries.shp</dd></div><div><dt>Geographic coverage</dt><dd>9 provinces, 25 districts, 339 DS divisions and 14,043 GN divisions</dd></div></dl>
+      <h3>Area counts</h3>
+      <p>Records are transformed from Kandawala / Sri Lanka Grid (EPSG:5234) to WGS 84 and intersected with the original administrative polygons. Map boundaries are simplified for display only.</p>
+      <p><strong>1,750 records fall within the supplied boundaries. Four records fall outside them.</strong> These remain visible in the national view and can be inspected separately. They are not assigned to a nearby area.</p>
+      <h3>Density estimate</h3>
+      <p>A Gaussian kernel density estimate uses all 1,754 source points in WGS 84 / UTM zone 44N (EPSG:32644), where distances are measured in metres. Bandwidth is selected by leave-one-out likelihood cross-validation. The continuous estimate is evaluated at grid-cell centres, without binning the source points.</p>
+      <p id="density-method-summary">Loading density model details...</p>
+      <p>Values are estimated recorded points per square kilometre. The same national estimate is used at every zoom level and clipped to the selected area; nearby records across administrative boundaries still contribute. Coastlines are display masks. No statistical edge correction is applied because the actual observation window and reporting coverage are unknown.</p>
+      <p>The downloadable GeoTIFF preserves the metric analysis grid. The browser uses a bilinearly resampled display grid. Numerical checks compare the estimator against an independent direct Gaussian sum.</p>
+      <p class="small-note">Method references: <a href="https://scikit-learn.org/stable/modules/density.html#kernel-density" target="_blank" rel="noopener">kernel density estimation</a> and <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html" target="_blank" rel="noopener">bandwidth selection</a>.</p>
+      <h3>Interpretation</h3>
+      <p>Counts and density describe the supplied point records, not independently verified events, reporting-adjusted risk or rates through time. Zero count means no records in this dataset. The source does not include dates, categories, severity, reporting effort or a collection period.</p>
+      <h3>Pradeshiya Sabha areas</h3>
+      <p>The supplied DS division boundaries are administrative boundaries. A separate Pradeshiya Sabha boundary layer is required for analysis by local authority. DS divisions are not presented as Pradeshiya Sabha areas.</p>
+      <p class="small-note">Background map: OpenStreetMap contributors. Incident and administrative layers: files supplied for this project.</p>
+    </div>
+  </dialog>
+  <dialog id="compare-dialog" aria-labelledby="compare-heading"><div class="dialog-header"><h2 id="compare-heading">Area comparison</h2><button class="button quiet" id="close-compare">Close</button></div><div class="dialog-body"><p>Recorded counts from the supplied dataset. These values do not measure underlying conflict risk.</p><div class="comparison-scroll"><table><thead><tr><th scope="col">Area</th><th scope="col">Incidents</th><th scope="col">Dataset share</th></tr></thead><tbody id="comparison-body"></tbody></table></div></div></dialog>
+  <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">JavaScript is required to display the interactive map. Enable JavaScript and reload this page.</p></noscript>
+</body>
+</html>

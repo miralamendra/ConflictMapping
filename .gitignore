@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.impeccable/
+screenshots/
+.playwright-mcp/
+__pycache__/
+*.pyc
+.openai/
+
